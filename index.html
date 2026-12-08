@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Moodline — a daily journal with a mood chart</title>
+<meta name="description" content="Write one line a day, tag it, and watch your mood trend build into a chart. Everything stays in your browser.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23faf9f6'/%3E%3Cpath d='M6 22c4 0 4-9 8-9s4 6 8 6 4-8 4-8' fill='none' stroke='%236c5ce7' stroke-width='2.6' stroke-linecap='round'/%3E%3Ccircle cx='10' cy='13' r='2' fill='%23b9aef7'/%3E%3C/svg%3E">
+<style>
+  :root{
+    --paper:#faf9f6;
+    --ink:#22201d;
+    --ink-soft:#7b756c;
+    --rule:#e4e0d7;
+    --accent:#6c5ce7;
+    --accent-soft:#e6e1fb;
+    --warm:#f0ebe1;
+    --serif:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;
+    --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Helvetica,Arial,sans-serif;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);
+    -webkit-font-smoothing:antialiased;line-height:1.55;
+  }
+  .wrap{max-width:1040px;margin:0 auto;padding:34px 24px 70px}
+  header{display:flex;align-items:flex-end;justify-content:space-between;gap:18px;border-bottom:1px solid var(--rule);padding-bottom:18px;flex-wrap:wrap}
+  .brand h1{font-family:var(--serif);font-size:32px;margin:0;letter-spacing:-.015em;font-weight:600}
+  .brand p{margin:4px 0 0;font-size:12.5px;color:var(--ink-soft);letter-spacing:.02em}
+  .today{font-family:var(--serif);font-style:italic;font-size:15px;color:var(--ink-soft)}
+  .cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,400px);gap:34px;margin-top:30px;align-items:start}
+  h2.sec{
+    font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--ink-soft);
+    font-weight:600;margin:0 0 14px;font-family:var(--sans);
+  }
+  .mood-picker{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+  .mood-btn{
+    flex:1 1 88px;min-width:80px;background:#fff;border:1px solid var(--rule);border-radius:12px;
+    padding:10px 6px 8px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;
+    transition:border-color .15s ease,background .15s ease,transform .12s ease;
+  }
+  .mood-btn:hover{border-color:var(--accent)}
+  .mood-btn[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);transform:translateY(-1px)}
+  .mood-btn svg{width:26px;height:26px}
+  .mood-btn span{font-size:10.5px;letter-spacing:.04em;color:var(--ink-soft)}
+  .mood-btn[aria-pressed="true"] span{color:var(--accent)}
+  textarea{
+    width:100%;min-height:120px;border:1px solid var(--rule);border-radius:14px;padding:14px 16px;
+    font-family:var(--serif);font-size:16px;line-height:1.6;background:#fff;color:var(--ink);resize:vertical;outline:none;
+  }
+  textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(108,92,231,.1)}
+  .tag-row{display:flex;gap:7px;flex-wrap:wrap;margin:12px 0 4px}
+  .tag{
+    border:1px solid var(--rule);background:#fff;border-radius:999px;padding:6px 11px;font-size:12px;
+    color:var(--ink-soft);cursor:pointer;
+  }
+  .tag[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--paper)}
+  .row-end{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:14px;flex-wrap:wrap}
+  .save{
+    background:var(--ink);color:var(--paper);border:1px solid var(--ink);border-radius:999px;
+    padding:11px 24px;font-size:13.5px;cursor:pointer;
+  }
+  .save:hover{background:var(--accent);border-color:var(--accent)}
+  .count{font-size:12px;color:var(--ink-soft)}
+  .stats{display:flex;gap:22px;margin:22px 0 0;padding:16px 0;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule)}
+  .stat b{display:block;font-family:var(--serif);font-size:26px;line-height:1.1;font-weight:600}
+  .stat span{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-soft)}
+  .chart-card{background:#fff;border:1px solid var(--rule);border-radius:18px;padding:18px 16px 10px}
+  .chart-card .head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}
+  .chart-card .head b{font-family:var(--serif);font-size:15px;font-weight:600}
+  .chart-card .head span{font-size:11.5px;color:var(--ink-soft)}
+  svg.chart{width:100%;height:auto;display:block;overflow:visible}
+  .legend{display:flex;gap:14px;font-size:11px;color:var(--ink-soft);padding:6px 2px 8px;flex-wrap:wrap}
+  .legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}
+  .entries{margin-top:26px}
+  .entry{border-top:1px solid var(--rule);padding:16px 0;display:grid;grid-template-columns:auto 1fr auto;gap:14px}
+  .entry .mood-dot{
+    width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:var(--warm);flex:0 0 auto;
+  }
+  .entry .mood-dot svg{width:22px;height:22px}
+  .entry .body p{margin:0;font-family:var(--serif);font-size:15.5px;line-height:1.6;white-space:pre-wrap;word-break:break-word}
+  .entry .meta{display:flex;gap:8px;align-items:center;margin-top:7px;flex-wrap:wrap;font-size:11.5px;color:var(--ink-soft)}
+  .entry .meta .t{background:var(--accent-soft);color:var(--accent);border-radius:999px;padding:2px 8px;font-size:10.5px}
+  .entry .del{
+    background:none;border:0;color:var(--ink-soft);cursor:pointer;font-size:11.5px;align-self:start;padding:4px;
+  }
+  .entry .del:hover{color:#c0392b}
+  .empty{font-family:var(--serif);font-style:italic;color:var(--ink-soft);padding:18px 0}
+  .filter-row{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0 4px;align-items:center}
+  .filter-row .lbl{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-soft);margin-right:4px}
+  footer{margin-top:40px;padding-top:16px;border-top:1px solid var(--rule);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:11.5px;color:var(--ink-soft)}
+  footer a{color:inherit}
+  .toast{
+    position:fixed;left:50%;bottom:24px;transform:translate(-50%,14px);background:var(--ink);color:var(--paper);
+    font-size:12px;padding:10px 16px;border-radius:999px;opacity:0;transition:.2s ease;pointer-events:none;
+  }
+  .toast.on{opacity:1;transform:translate(-50%,0)}
+  @media (max-width:900px){
+    .cols{grid-template-columns:1fr;gap:26px}
+    .wrap{padding:22px 16px 52px}
+    .brand h1{font-size:27px}
+    .entry{grid-template-columns:auto 1fr}
+    .entry .del{grid-column:2;justify-self:start;padding:0}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <h1>Moodline</h1>
+      <p>One entry a day is enough to see the shape of a month</p>
+    </div>
+    <div class="today" id="todayLabel"></div>
+  </header>
+
+  <div class="cols">
+    <div>
+      <h2 class="sec">Today's entry</h2>
+      <div class="mood-picker" id="moodPicker" role="group" aria-label="How do you feel"></div>
+      <textarea id="note" placeholder="What happened today? One honest line is enough." aria-label="Journal entry"></textarea>
+      <div class="tag-row" id="tagRow" role="group" aria-label="Tags"></div>
+      <div class="row-end">
+        <span class="count" id="charCount">0 characters</span>
+        <button class="save" id="saveBtn">Save entry</button>
+      </div>
+
+      <div class="stats">
+        <div class="stat"><b id="streak">0</b><span>day streak</span></div>
+        <div class="stat"><b id="total">0</b><span>entries</span></div>
+        <div class="stat"><b id="avg7">—</b><span>7-day average</span></div>
+      </div>
+
+      <div class="entries" id="entries"></div>
+    </div>
+
+    <aside>
+      <div class="chart-card">
+        <div class="head">
+          <b>Mood over 14 days</b>
+          <span id="chartRange"></span>
+        </div>
+        <div id="chart"></div>
+        <div class="legend">
+          <span><i style="background:#6c5ce7"></i>daily mood</span>
+          <span><i style="background:#c9c0f8"></i>no entry</span>
+        </div>
+      </div>
+
+      <div class="filter-row" id="filterRow">
+        <span class="lbl">Filter</span>
+      </div>
+
+      <div style="margin-top:18px;display:flex;gap:10px;flex-wrap:wrap">
+        <button class="tag" id="exportBtn" style="padding:9px 14px">Export JSON</button>
+        <button class="tag" id="clearBtn" style="padding:9px 14px">Clear all</button>
+      </div>
+    </aside>
+  </div>
+
+  <footer>
+    <span>Moodline · built by <a href="https://boyka-dev.pages.dev">BOYKA</a></span>
+    <span>Stored in this browser only</span>
+  </footer>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  var KEY = "moodline.v1";
+  var MOODS = [
+    { v: 1, label: "Awful", color: "#8d7f9e" },
+    { v: 2, label: "Low", color: "#a89bc4" },
+    { v: 3, label: "Okay", color: "#c0b6dd" },
+    { v: 4, label: "Good", color: "#9d8ef0" },
+    { v: 5, label: "Great", color: "#6c5ce7" }
+  ];
+  var TAGS = ["work", "study", "family", "friends", "health", "rest", "money"];
+  var entries = [];
+  var draftMood = 0;
+  var draftTags = [];
+  var activeFilter = null;
+
+  function face(v, size) {
+    var s = size || 26;
+    var mouth = { 1: "M8 17c1.6-2.2 6.4-2.2 8 0", 2: "M8 16.4c1.6-1.4 6.4-1.4 8 0", 3: "M8 16h8", 4: "M8 14.6c1.6 2 6.4 2 8 0", 5: "M7.6 13.8c2 3 6.8 3 8.8 0" };
+    var eyeY = v >= 4 ? 9.2 : 9.6;
+    return '<svg viewBox="0 0 24 24" width="' + s + '" height="' + s + '" fill="none" stroke="#22201d" stroke-width="1.7" stroke-linecap="round">' +
+      '<circle cx="12" cy="12" r="9.2" fill="' + MOODS[v - 1].color + '" fill-opacity=".28" stroke="#22201d"/>' +
+      '<circle cx="9.2" cy="' + eyeY + '" r="1" fill="#22201d" stroke="none"/>' +
+      '<circle cx="14.8" cy="' + eyeY + '" r="1" fill="#22201d" stroke="none"/>' +
+      '<path d="' + mouth[v] + '"/></svg>';
+  }
+
+  /* ---------- storage ---------- */
+  function load() {
+    try {
+      var raw = localStorage.getItem(KEY);
+      if (raw) entries = JSON.parse(raw) || [];
+    } catch (e) { entries = []; }
+    if (!Array.isArray(entries)) entries = [];
+  }
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(entries)); } catch (e) { toast("Storage is full or blocked"); }
+  }
+
+  function isoDay(d) {
+    return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  }
+
+  /* ---------- build UI ---------- */
+  function buildMoodPicker() {
+    var host = $("moodPicker");
+    host.innerHTML = "";
+    MOODS.forEach(function (m) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "mood-btn";
+      b.setAttribute("aria-pressed", draftMood === m.v ? "true" : "false");
+      b.innerHTML = face(m.v, 26) + "<span>" + m.label + "</span>";
+      b.addEventListener("click", function () {
+        draftMood = m.v;
+        buildMoodPicker();
+      });
+      host.appendChild(b);
+    });
+  }
+
+  function buildTags() {
+    var host = $("tagRow");
+    host.innerHTML = "";
+    TAGS.forEach(function (t) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "tag";
+      b.textContent = t;
+      b.setAttribute("aria-pressed", draftTags.indexOf(t) >= 0 ? "true" : "false");
+      b.addEventListener("click", function () {
+        var i = draftTags.indexOf(t);
+        if (i >= 0) draftTags.splice(i, 1); else draftTags.push(t);
+        buildTags();
+      });
+      host.appendChild(b);
+    });
+  }
+
+  function buildFilter() {
+    var host = $("filterRow");
+    host.innerHTML = '<span class="lbl">Filter</span>';
+    var all = document.createElement("button");
+    all.className = "tag";
+    all.textContent = "all";
+    all.setAttribute("aria-pressed", activeFilter === null ? "true" : "false");
+    all.addEventListener("click", function () { activeFilter = null; buildFilter(); renderEntries(); });
+    host.appendChild(all);
+    var used = {};
+    entries.forEach(function (e) { (e.tags || []).forEach(function (t) { used[t] = true; }); });
+    Object.keys(used).sort().forEach(function (t) {
+      var b = document.createElement("button");
+      b.className = "tag";
+      b.textContent = t;
+      b.setAttribute("aria-pressed", activeFilter === t ? "true" : "false");
+      b.addEventListener("click", function () { activeFilter = t; buildFilter(); renderEntries(); });
+      host.appendChild(b);
+    });
+  }
+
+  /* ---------- stats ---------- */
+  function computeStats() {
+    var total = entries.length;
+    var byDay = {};
+    entries.forEach(function (e) {
+      var d = e.date;
+      if (!byDay[d]) byDay[d] = [];
+      byDay[d].push(e.mood);
+    });
+    var streak = 0;
+    var cursor = new Date();
+    for (var i = 0; i < 400; i++) {
+      var key = isoDay(cursor);
+      if (byDay[key]) { streak++; cursor.setDate(cursor.getDate() - 1); }
+      else {
+        if (i === 0) { cursor.setDate(cursor.getDate() - 1); continue; }
+        break;
+      }
+    }
+    var week = new Date();
+    week.setDate(week.getDate() - 6);
+    var weekKey = isoDay(week);
+    var recent = entries.filter(function (e) { return e.date >= weekKey; });
+    var avg = recent.length
+      ? (recent.reduce(function (a, e) { return a + e.mood; }, 0) / recent.length).toFixed(1)
+      : "—";
+    $("streak").textContent = streak;
+    $("total").textContent = total;
+    $("avg7").textContent = avg;
+  }
+
+  /* ---------- chart ---------- */
+  function renderChart() {
+    var days = [];
+    var today = new Date();
+    for (var i = 13; i >= 0; i--) {
+      var d = new Date();
+      d.setDate(today.getDate() - i);
+      days.push({ key: isoDay(d), date: d, moods: [] });
+    }
+    entries.forEach(function (e) {
+      var slot = days.filter(function (x) { return x.key === e.date; })[0];
+      if (slot) slot.moods.push(e.mood);
+    });
+    days.forEach(function (d) {
+      d.avg = d.moods.length ? d.moods.reduce(function (a, b) { return a + b; }, 0) / d.moods.length : null;
+    });
+
+    var W = 360, H = 170, padL = 22, padR = 10, padT = 12, padB = 26;
+    var innerW = W - padL - padR, innerH = H - padT - padB;
+    function x(i) { return padL + (innerW * i) / (days.length - 1); }
+    function y(v) { return padT + innerH * (1 - (v - 1) / 4); }
+
+    var svg = '<svg class="chart" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="Mood chart for the last 14 days">';
+    [1, 2, 3, 4, 5].forEach(function (v) {
+      svg += '<line x1="' + padL + '" x2="' + (W - padR) + '" y1="' + y(v) + '" y2="' + y(v) +
+        '" stroke="#eeeae1" stroke-width="1"/>';
+      svg += '<text x="' + (padL - 8) + '" y="' + (y(v) + 3.5) + '" font-size="8" fill="#a9a29a" text-anchor="middle">' + v + "</text>";
+    });
+
+    var path = "";
+    var started = false;
+    days.forEach(function (d, i) {
+      if (d.avg === null) { started = false; return; }
+      path += (started ? " L" : " M") + x(i).toFixed(1) + " " + y(d.avg).toFixed(1);
+      started = true;
+    });
+    if (path) {
+      svg += '<path d="' + path + '" fill="none" stroke="#6c5ce7" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>';
+    }
+    days.forEach(function (d, i) {
+      if (d.avg === null) {
+        svg += '<circle cx="' + x(i) + '" cy="' + (padT + innerH) + '" r="2.4" fill="#e2ddd3"/>';
+        return;
+      }
+      var color = MOODS[Math.min(4, Math.max(0, Math.round(d.avg) - 1))].color;
+      svg += '<circle cx="' + x(i) + '" cy="' + y(d.avg) + '" r="4.4" fill="#fff" stroke="' + color + '" stroke-width="2.4"/>';
+      svg += '<title>' + d.key + " · " + d.avg.toFixed(1) + " / 5</title>";
+    });
+    [0, 6, 13].forEach(function (i) {
+      var d = days[i];
+      var lbl = (d.date.getMonth() + 1) + "/" + d.date.getDate();
+      svg += '<text x="' + x(i) + '" y="' + (H - 8) + '" font-size="8.5" fill="#a9a29a" text-anchor="middle">' + lbl + "</text>";
+    });
+    svg += "</svg>";
+    $("chart").innerHTML = svg;
+    $("chartRange").textContent = days[0].key.slice(5) + " → " + days[13].key.slice(5);
+  }
+
+  /* ---------- entries ---------- */
+  function renderEntries() {
+    var host = $("entries");
+    var list = entries.slice().sort(function (a, b) {
+      if (a.date === b.date) return (b.at || "").localeCompare(a.at || "");
+      return b.date.localeCompare(a.date);
+    });
+    if (activeFilter) list = list.filter(function (e) { return (e.tags || []).indexOf(activeFilter) >= 0; });
+
+    if (!list.length) {
+      host.innerHTML = '<p class="empty">' + (entries.length ? "Nothing under that tag yet." : "No entries yet. Write the first one above.") + "</p>";
+      return;
+    }
+    host.innerHTML = "";
+    list.slice(0, 40).forEach(function (e) {
+      var row = document.createElement("div");
+      row.className = "entry";
+      var dot = document.createElement("div");
+      dot.className = "mood-dot";
+      dot.innerHTML = face(e.mood, 22);
+
+      var body = document.createElement("div");
+      body.className = "body";
+      var p = document.createElement("p");
+      p.textContent = e.text;
+      var meta = document.createElement("div");
+      meta.className = "meta";
+      var dateStr = e.date;
+      var dObj = new Date(e.date + "T12:00:00");
+      if (!isNaN(dObj.getTime())) {
+        dateStr = dObj.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+      }
+      var dateEl = document.createElement("span");
+      dateEl.textContent = dateStr;
+      meta.appendChild(dateEl);
+      (e.tags || []).forEach(function (t) {
+        var s = document.createElement("span");
+        s.className = "t";
+        s.textContent = t;
+        meta.appendChild(s);
+      });
+      body.appendChild(p);
+      body.appendChild(meta);
+
+      var del = document.createElement("button");
+      del.className = "del";
+      del.textContent = "Delete";
+      del.addEventListener("click", function () {
+        entries = entries.filter(function (x) { return x.id !== e.id; });
+        save(); refreshAll(); toast("Entry deleted");
+      });
+
+      row.appendChild(dot); row.appendChild(body); row.appendChild(del);
+      host.appendChild(row);
+    });
+  }
+
+  /* ---------- actions ---------- */
+  var toastTimer;
+  function toast(msg) {
+    var el = $("toast");
+    el.textContent = msg;
+    el.classList.add("on");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.classList.remove("on"); }, 1800);
+  }
+
+  function saveEntry() {
+    var text = $("note").value.trim();
+    if (!draftMood) { toast("Pick a mood first"); return; }
+    if (!text) { toast("Write one line first"); return; }
+    var now = new Date();
+    entries.push({
+      id: "e" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+      date: isoDay(now),
+      at: now.toISOString(),
+      mood: draftMood,
+      text: text,
+      tags: draftTags.slice()
+    });
+    save();
+    $("note").value = "";
+    $("charCount").textContent = "0 characters";
+    draftTags = [];
+    buildTags();
+    refreshAll();
+    toast("Saved");
+  }
+
+  function refreshAll() {
+    computeStats();
+    renderChart();
+    buildFilter();
+    renderEntries();
+  }
+
+  $("saveBtn").addEventListener("click", saveEntry);
+  $("note").addEventListener("input", function () {
+    $("charCount").textContent = this.value.length + " characters";
+  });
+  $("note").addEventListener("keydown", function (e) {
+    if ((e.metaKey || e.ctrlKey) && e.key === "Enter") saveEntry();
+  });
+  $("exportBtn").addEventListener("click", function () {
+    if (!entries.length) { toast("Nothing to export"); return; }
+    var blob = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), entries: entries }, null, 2)], { type: "application/json" });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url; a.download = "moodline-entries.json";
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1200);
+    toast("Exported");
+  });
+  $("clearBtn").addEventListener("click", function () {
+    if (!entries.length) { toast("Already empty"); return; }
+    if (window.confirm("Delete all " + entries.length + " entries from this browser?")) {
+      entries = [];
+      save(); refreshAll(); toast("All entries cleared");
+    }
+  });
+
+  /* ---------- boot ---------- */
+  load();
+  buildMoodPicker();
+  buildTags();
+  var d = new Date();
+  $("todayLabel").textContent = d.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
+  refreshAll();
+})();
+</script>
+</body>
+</html>
